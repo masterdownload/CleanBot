@@ -797,6 +797,9 @@ end
 -- the whisper path rather than replace it.
 -- Canonical names only, mirroring the server's closed vocabulary: the dropdown offers exactly these
 -- four, and sending anything else buys a round trip and a BAD_STRATEGY.
+-- "quest" (Quest + Gathering, a patched-Playerbots mode) is deliberately absent: no published bridge
+-- build knows it, so it would be rejected. It falls through to the "ll quest" whisper, where
+-- Playerbots itself resolves the name and acks "Loot strategy set to <mode>" (parsed below).
 local LOOT_STRATEGY_NAMES = { normal = true, gray = true, disenchant = true, all = true }
 
 --- Applies one LOOT_STRATEGY_RESULT to the cache so the panel shows what the server confirmed.
@@ -2006,11 +2009,13 @@ bridgeFrame:SetScript("OnEvent", function(self, event, ...)
         end
 
         -- Current-loot-strategy reply: "ll ?" answers "Loot strategy: <mode>" (normal/gray/all/
-        -- disenchant). Strip color codes, cache the lowercase token, refresh the Loot Quality
-        -- dropdowns that display it.
-        if entry and strsub(msg, 1, 15) == "Loot strategy: " then
+        -- disenchant, plus quest on a patched server); a whispered "ll <mode>" acks "Loot strategy
+        -- set to <mode>". Both name what the bot is NOW on — an unpatched server answers "normal"
+        -- to "ll quest" — so they overwrite the dropdown's optimistic value. Strip color codes,
+        -- cache the lowercase token, refresh the Loot Quality dropdowns that display it.
+        if entry and (strsub(msg, 1, 15) == "Loot strategy: " or strsub(msg, 1, 21) == "Loot strategy set to ") then
             local clean = msg:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|h", ""):gsub("|r", "")
-            local mode  = clean:match("Loot strategy:%s*(%a+)")
+            local mode  = clean:match("Loot strategy:%s*(%a+)") or clean:match("Loot strategy set to%s+(%a+)")
             if mode then
                 entry.lootStrategy = strlower(mode)
                 if NS.CB_UpdateTabData then NS.CB_UpdateTabData(key, { loot = true }) end

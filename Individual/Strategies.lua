@@ -386,6 +386,9 @@ NS.NC_STRATEGIES = {
         -- ItemUsage classification (ItemUsageValue.cpp): gray items with a sell price resolve to
         -- ITEM_USAGE_VENDOR, so "normal" already loots gray vendor-trash. Default is "normal"
         -- (LootStrategyValue's ManualSetValue base is seeded with `normal`).
+        -- "quest" is NOT a stock Playerbots mode: it needs the server-side LootStrategyValue patch
+        -- (quest items + Always Loot + herb/ore/skinning nodes). An unpatched server maps the unknown
+        -- name to "normal" and acks "Loot strategy set to normal", which Bridge.lua reflects back.
         header  = "Loot Quality",
         group   = "lootQuality",
         column  = "right",
@@ -402,6 +405,7 @@ NS.NC_STRATEGIES = {
             { value = "normal",     name = "Normal",     desc = "Loot items with a use or sell value — includes most gray junk (Default)" },
             { value = "disenchant", name = "Disenchant", desc = "Loot useful items plus disenchantable gear (uncommon+ weapons/armor)" },
             { value = "gray",       name = "Gray",       desc = "Loot useful items and every gray, even worthless ones" },
+            { value = "quest",      name = "Quest + Gathering", desc = "Loot only quest items, Always Loot items, and herbs/ore/skinning (requires the server Playerbots patch)" },
         },
     },
 }

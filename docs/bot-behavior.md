@@ -33,7 +33,10 @@ How a bot behaves out of combat:
 
 - **Movement** — Follow you, Stay put, Guard a spot, and so on.
 - **Eat & Drink**, **Auto Loot**, **Auto Gather**, **Enable PvP**.
-- **Loot Quality** — how picky the bot is about what it loots.
+- **Loot Quality** — how picky the bot is about what it loots. **Quest + Gathering** loots only
+  quest items, items on the bot's Always Loot list, and herbs, ore and skinning. It needs the
+  server-side Playerbots patch that adds the `quest` loot mode. Without the patch the bot stays
+  on **Normal**, and the dropdown switches back to show it.
 - Class buffs and other self-maintenance.
 
 ## Class tab

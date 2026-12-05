@@ -420,6 +420,22 @@ describe("Loot strategy reply parsing", function()
         assert.equals("disenchant", e.lootStrategy)  -- color codes stripped, lowercased
     end)
 
+    it("reflects the 'Loot strategy set to' ack over the dropdown's optimistic value", function()
+        local e = { name = "Bot", lootStrategy = "quest" }   -- optimistic write from the dropdown
+        CleanBot_PartyBots = { bot = e }
+
+        -- Unpatched Playerbots maps the unknown "quest" to normal and says so.
+        Mock.fireEvent("CHAT_MSG_WHISPER", "Loot strategy set to normal", "Bot")
+        assert.equals("normal", e.lootStrategy)
+
+        -- A patched server confirms the new mode, from either reply form.
+        Mock.fireEvent("CHAT_MSG_WHISPER", "Loot strategy set to quest", "Bot")
+        assert.equals("quest", e.lootStrategy)
+        e.lootStrategy = nil
+        Mock.fireEvent("CHAT_MSG_WHISPER", "Loot strategy: quest", "Bot")
+        assert.equals("quest", e.lootStrategy)
+    end)
+
     it("leaves lootStrategy unset for an unrelated whisper", function()
         local e = { name = "Bot" }
         CleanBot_PartyBots = { bot = e }
@@ -487,5 +503,39 @@ describe("Loot read fallback (GET~LOOTS)", function()
         assert.equals(1, #Mock.whispers)
         assert.equals("ll ?", Mock.whispers[1].text)
         assert.is_false(NS.lootPending)
+    end)
+end)
+
+-- RUN~LOOT_STRATEGY only knows the four stock modes; "quest" (patched Playerbots) must stay on the
+-- whisper path so Playerbots resolves it, even when the bridge advertises LOOT_STRATEGY_V1.
+describe("Loot strategy write routing (RUN~LOOT_STRATEGY)", function()
+    if not CleanBotNS.CB_Request then dofile("BridgeRpc.lua") end
+
+    local function sentRun()
+        for _, a in ipairs(Mock.addon) do
+            if a.text:match("^RUN~LOOT_STRATEGY~") then return a.text end
+        end
+    end
+
+    before_each(function()
+        Mock.reset()
+        NS.CB_ResetRpcState("test")
+        CleanBot_PartyBots     = { bot = { name = "Bot" } }
+        NS.bridgeState         = "present"
+        NS.debugBridgeOverride = nil
+        Mock.party             = 1
+        Mock.fireEvent("CHAT_MSG_ADDON", "MBOT", "CAPS_BEGIN")
+        Mock.fireEvent("CHAT_MSG_ADDON", "MBOT", "CAPS~LOOT_STRATEGY_V1")
+        Mock.fireEvent("CHAT_MSG_ADDON", "MBOT", "CAPS_END")
+    end)
+
+    it("bridges a stock mode", function()
+        assert.is_true(NS.CB_TrySetLootStrategy({ "Bot" }, "gray"))
+        assert.is_true(sentRun() ~= nil)
+    end)
+
+    it("refuses 'quest' so the caller whispers 'll quest' instead", function()
+        assert.is_false(NS.CB_TrySetLootStrategy({ "Bot" }, "quest"))
+        assert.is_nil(sentRun())
     end)
 end)

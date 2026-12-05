@@ -82,6 +82,7 @@ describe("Non-combat strategy map", function()
         -- so none of its values leak into the map (and the build doesn't choke on a nil cmd).
         assert.is_nil(NS.NC_STRATEGY_MAP["normal"])
         assert.is_nil(NS.NC_STRATEGY_MAP["disenchant"])
+        assert.is_nil(NS.NC_STRATEGY_MAP["quest"])
     end)
 end)
 
