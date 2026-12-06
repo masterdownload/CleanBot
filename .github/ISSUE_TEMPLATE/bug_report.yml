@@ -24,7 +24,7 @@ body:
     attributes:
       label: CleanBot version
       description: Shown in the AddOns list on the character select screen, or in `CleanBot.toc`.
-      placeholder: "0.13-md.2"
+      placeholder: "0.13-md.3"
     validations:
       required: true
 

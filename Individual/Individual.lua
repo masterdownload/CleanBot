@@ -250,7 +250,7 @@ end
 local function CB_ToggleStrategy(slot, s, checked, cmd, getSource)
     for _, m in ipairs(CB_SlotTargets(slot)) do
         if NS.CB_StrategyShown(s, m.class) then
-            local toggle = (checked and "+" or "-") .. NS.CB_EffStrategyCmd(s, m.class)
+            local toggle = (checked and "+" or "-") .. NS.CB_EffStrategyCmd(s, m.class, CleanBot_PartyBots[m.key])
             local ds = getSource(CleanBot_PartyBots[m.key])
             if ds then ds[s.field] = checked end
             NS.CB_SendStrategyToggle(m, cmd, toggle, { [s.field] = checked })
@@ -523,7 +523,7 @@ local function CB_ApplyExclusiveSelection(strategies, selectedField, cmd, slot, 
             for _, rs in ipairs(strategies) do
                 if NS.CB_StrategyShown(rs, m.class) then
                     local on = (rs.field == selectedField)
-                    parts[#parts + 1] = (on and "+" or "-") .. NS.CB_EffStrategyCmd(rs, m.class)
+                    parts[#parts + 1] = (on and "+" or "-") .. NS.CB_EffStrategyCmd(rs, m.class, CleanBot_PartyBots[m.key])
                     expect[rs.field] = on
                     if ds then ds[rs.field] = on end
                 end

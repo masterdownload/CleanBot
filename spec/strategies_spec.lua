@@ -121,6 +121,64 @@ describe("CB_StoreCombat reconcile", function()
     end)
 end)
 
+-- Playerbots stores a strategy under its getName(), not the creator alias that was sent,
+-- so "co ?" never echoes "heal"/"tank" for most classes (mod-playerbots b2393152).
+-- Each row is a real reply line: the role must read back as set, or the dropdown snaps to DPS.
+describe("Role read-back: creator alias vs reported strategy name", function()
+    local function role(class, reply)
+        local e = { class = class }
+        NS.CB_StoreCombat(e, "Strategies: " .. reply)
+        return e.combat.isTank, e.combat.isHealer
+    end
+
+    it("reads healers from the names their strategies report", function()
+        assert.is_true(select(2, role("PRIEST",  "disc, dps assist")))      -- "heal" → DiscPriestStrategy
+        assert.is_true(select(2, role("PRIEST",  "holy heal, dps assist"))) -- "holy" → HolyHealPriestStrategy
+        assert.is_true(select(2, role("PALADIN", "holy, bmight")))          -- "heal" → HealPaladinStrategy
+        assert.is_true(select(2, role("SHAMAN",  "resto")))
+        assert.is_true(select(2, role("DRUID",   "resto")))
+    end)
+
+    it("reads tanks from the names their strategies report", function()
+        assert.is_true((role("WARRIOR",     "prot, tank assist")))          -- "tank" → TankWarriorStrategy
+        assert.is_true((role("PALADIN",     "prot")))                       -- "tank" → TankPaladinStrategy
+        assert.is_true((role("DRUID",       "bear")))
+        assert.is_true((role("DEATHKNIGHT", "blood")))
+        assert.is_true((role("WARLOCK",     "tank")))
+    end)
+
+    it("leaves damage strategies as DPS (neither tank nor healer)", function()
+        for _, r in ipairs({ { "PRIEST", "shadow" }, { "PRIEST", "holy dps" }, { "PALADIN", "ret" },
+                             { "WARRIOR", "fury" }, { "SHAMAN", "enh" } }) do
+            local tank, heal = role(r[1], r[2])
+            assert.is_false(tank)
+            assert.is_false(heal)
+        end
+    end)
+end)
+
+describe("Role send token (CB_EffStrategyCmd)", function()
+    local heal, tank
+    for _, s in ipairs(NS.STRATEGIES[1].strategies) do
+        if s.field == "isHealer" then heal = s elseif s.field == "isTank" then tank = s end
+    end
+    local function priest(spec) return { class = "PRIEST", classData = { combat = { [spec] = true } } } end
+
+    it("picks the Priest heal strategy matching the detected spec", function()
+        assert.equals("holy heal", NS.CB_EffStrategyCmd(heal, "PRIEST", priest("holyPve")))
+        assert.equals("disc",      NS.CB_EffStrategyCmd(heal, "PRIEST", priest("discPvp")))
+        assert.equals("heal",      NS.CB_EffStrategyCmd(heal, "PRIEST", priest("shadowPve")))
+        assert.equals("heal",      NS.CB_EffStrategyCmd(heal, "PRIEST", nil))  -- spec not inspected yet
+    end)
+
+    it("keeps the class overrides for the other classes", function()
+        assert.equals("resto", NS.CB_EffStrategyCmd(heal, "DRUID", nil))
+        assert.equals("heal",  NS.CB_EffStrategyCmd(heal, "PALADIN", nil))
+        assert.equals("blood", NS.CB_EffStrategyCmd(tank, "DEATHKNIGHT", nil))
+        assert.equals("tank",  NS.CB_EffStrategyCmd(tank, "WARRIOR", nil))
+    end)
+end)
+
 describe("Detected-spec DPS rotation (Role 'DPS' restore)", function()
     it("returns the matching rotation token for a damage spec", function()
         assert.equals("fury", NS.CB_DetectedDpsToken({ class = "WARRIOR",  classData = { combat = { fury       = true } } }))

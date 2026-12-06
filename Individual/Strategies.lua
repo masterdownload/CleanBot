@@ -64,10 +64,24 @@ NS.STRATEGIES = {
             -- cmdByClass: classes that implement the role under a different token.
             -- Druid/DK have no literal "tank" rotation token — they tank via their
             -- form/spec strategy (bear / blood). Druid heals via "resto", not "heal".
+            -- cmdBySpec: per-class, per-detected-talent-spec send token (beats cmdByClass;
+            -- falls back to it / cmd when the spec is unknown).
+            -- reportedAs: the getName() each class's strategy REPORTS in "co ?" / GET~STATES.
+            -- A creator alias ("tank", "heal") is never echoed back — the engine stores the
+            -- strategy under getName() — so the parser must know these or the role reads as
+            -- DPS and the dropdown snaps back. Verified at mod-playerbots b2393152
+            -- (src/Ai/Class/*/*AiObjectContext.cpp creators + Strategy/*.h getName()).
             { cmd = "tank", field = "isTank",   name = "Tank",   desc = "Hold threat so enemies don't attack the group",
-              cmdByClass = { DRUID = "bear", DEATHKNIGHT = "blood" } },
+              cmdByClass = { DRUID = "bear", DEATHKNIGHT = "blood" },
+              reportedAs = { WARRIOR = "prot", PALADIN = "prot", DRUID = "bear", DEATHKNIGHT = "blood",
+                             WARLOCK = "tank" } },
             { cmd = "heal", field = "isHealer", name = "Healer", desc = "Focus on healing the group",
-              cmdByClass = { DRUID = "resto", SHAMAN = "resto" } },
+              cmdByClass = { DRUID = "resto", SHAMAN = "resto" },
+              -- Priest "heal" is an alias for Discipline; Holy is a separate strategy.
+              cmdBySpec  = { PRIEST = { holyPve = "holy heal", holyPvp = "holy heal",
+                                        discPve = "disc",      discPvp = "disc" } },
+              reportedAs = { PALADIN = "holy", PRIEST = { "disc", "holy heal" },
+                             DRUID = "resto", SHAMAN = "resto" } },
             -- Paladin's offheal IS a sibling of tank/dps/heal (OffhealRetPaladinStrategy =
             -- full ret damage + emergency heals, replacing the plain ret rotation), so it
             -- belongs in this exclusive list — but only Paladin registers it that way.
@@ -221,12 +235,21 @@ NS.STRATEGY_CLASS_SUPPORT = {
     ["boost"]      = { PALADIN=true, ROGUE=true, PRIEST=true, SHAMAN=true, MAGE=true, WARLOCK=true, DRUID=true },
 }
 
--- Effective send/parse token for a strategy on a given class: the cmdByClass
--- override when one exists for that class, else the base cmd.
----@param s     table    Strategy definition { cmd, field, [cmdByClass] }.
+-- Effective send token for a strategy on a given bot: the cmdBySpec override matching the
+-- bot's detected talent spec, else the cmdByClass override for its class, else the base cmd.
+---@param s     table    Strategy definition { cmd, field, [cmdByClass], [cmdBySpec] }.
 ---@param class string?  Class token (e.g. "DRUID"); nil → base cmd.
----@return string        The token to send / expect in the reply.
-NS.CB_EffStrategyCmd = function(s, class)
+---@param entry table?   CleanBot_PartyBots entry; its classData.combat spec flags pick cmdBySpec.
+---@return string        The token to send.
+NS.CB_EffStrategyCmd = function(s, class, entry)
+    if class and s.cmdBySpec and s.cmdBySpec[class] then
+        local src = entry and entry.classData and entry.classData.combat
+        if src then
+            for specField, token in pairs(s.cmdBySpec[class]) do
+                if src[specField] == true then return token end
+            end
+        end
+    end
     return (class and s.cmdByClass and s.cmdByClass[class]) or s.cmd
 end
 
@@ -313,6 +336,20 @@ do
         NS.STRATEGY_MAP[s.cmd] = s.field
         if s.cmdByClass then
             for _, alt in pairs(s.cmdByClass) do NS.STRATEGY_MAP[alt] = s.field end
+        end
+        if s.cmdBySpec then
+            for _, specs in pairs(s.cmdBySpec) do
+                for _, alt in pairs(specs) do NS.STRATEGY_MAP[alt] = s.field end
+            end
+        end
+        if s.reportedAs then
+            for _, names in pairs(s.reportedAs) do
+                if type(names) == "table" then
+                    for _, n in ipairs(names) do NS.STRATEGY_MAP[n] = s.field end
+                else
+                    NS.STRATEGY_MAP[names] = s.field
+                end
+            end
         end
     end
     for _, grp in ipairs(NS.STRATEGIES) do

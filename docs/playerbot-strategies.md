@@ -227,8 +227,11 @@ token a class doesn't register is a **no-op** for that bot.
 | `caster` | — | — | — | — | — | ✓³ | — | — | — | — |
 
 ¹ Priest `aoe` is an alias of `shadow aoe`. ² DK uses `frost aoe` / `unholy aoe`
-instead. ³ Alias of a spec strategy: Druid `tank`→bear, `dps`→cat; DK `tank`→blood;
-Priest `dps`→shadow; Shaman `heal`→resto, `dps`/`melee`→enh, `caster`→ele.
+instead. ³ Alias of a spec strategy: Druid `tank`→bear, `dps`→cat, `heal`→resto; DK `tank`→blood;
+Warrior `tank`→prot; Paladin `tank`→prot, `heal`→holy, `dps`→ret; Priest `heal`→disc,
+`holy`→holy heal, `dps`→shadow; Shaman `heal`→resto, `dps`/`melee`→enh, `caster`→ele.
+The engine stores a strategy under its `getName()` (the right-hand name), so that — not the
+alias — is what `co ?` and `-<alias>` resolution see (verified at b2393152).
 ⁴ Shaman `offheal` exists but is commented out in source.
 
 **Per-class extra tokens** (spec strategies are sibling-replacing):
@@ -343,7 +346,11 @@ instead of tank.
 - **Two-axis Role + Assist split (implemented).** The combat tab exposes the two independent
   engine axes as two controls instead of one conflated "Role" dropdown:
   - **Role** (`roleDropdown`, rotation axis) — **Tank** (`tank`; cmdByClass bear/blood),
-    **Healer** (`heal`; cmdByClass resto), and a Paladin-only **Off-Heal** (`offheal`). These are
+    **Healer** (`heal`; cmdByClass resto; Priest cmdBySpec `holy heal`/`disc` from the detected
+    talent spec), and a Paladin-only **Off-Heal** (`offheal`). Each role entry's `reportedAs`
+    lists the `getName()` its class reports (Warrior/Paladin `prot`, Paladin `holy`, Priest
+    `disc`/`holy heal`, …) so the `co ?` read-back recognises the role instead of snapping to DPS.
+    These are
     siblings in each class's combat `StrategyContext(false, true)`, so the dropdown is exclusive.
     **DPS is the `noneLabel`** — there is no universal `dps` rotation token (War/Hun/Mag/Lock/DK
     register only spec tokens), so the damage role is the *absence* of tank/heal. Because setting
